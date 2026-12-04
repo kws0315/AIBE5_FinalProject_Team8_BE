@@ -74,7 +74,7 @@ class PresignedUrlControllerTest {
 
         doNothing().when(potService).validateOwnership(USER_ID, POT_ID);
         given(s3Service.generatePresignedPutUrl(anyString(), eq("image/jpeg"))).willReturn(PRESIGNED_URL);
-        given(s3Service.getFileUrl(anyString())).willReturn(IMAGE_URL);
+        given(s3Service.generatePresignedGetUrl(anyString())).willReturn(IMAGE_URL);
 
         mockMvc.perform(post("/tils/image/presigned-url")
                         .with(user(userDetails))
@@ -94,7 +94,7 @@ class PresignedUrlControllerTest {
 
         doNothing().when(potService).validateOwnership(USER_ID, POT_ID);
         given(s3Service.generatePresignedPutUrl(anyString(), eq(contentType))).willReturn(PRESIGNED_URL);
-        given(s3Service.getFileUrl(anyString())).willReturn(IMAGE_URL);
+        given(s3Service.generatePresignedGetUrl(anyString())).willReturn(IMAGE_URL);
 
         mockMvc.perform(post("/tils/image/presigned-url")
                         .with(user(userDetails))

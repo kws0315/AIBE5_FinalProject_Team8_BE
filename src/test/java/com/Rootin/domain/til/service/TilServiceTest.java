@@ -264,6 +264,8 @@ class TilServiceTest {
             given(tilRepository.save(any(Til.class))).willReturn(til);
             given(postImageRepository.findByPostIdOrderByImageOrder(100L))
                     .willReturn(buildPostImages(100L, urls));
+            given(s3Service.generatePresignedGetUrl(anyString()))
+                    .willAnswer(invocation -> invocation.getArgument(0));
 
             TilResponse response = tilService.create(1L, request, null);
 
@@ -308,6 +310,8 @@ class TilServiceTest {
             );
             given(postImageRepository.findByPostIdOrderByImageOrder(100L))
                     .willReturn(buildPostImages(100L, urls));
+            given(s3Service.generatePresignedGetUrl(anyString()))
+                    .willAnswer(invocation -> invocation.getArgument(0));
 
             TilResponse response = tilService.findById(100L, 1L);
 

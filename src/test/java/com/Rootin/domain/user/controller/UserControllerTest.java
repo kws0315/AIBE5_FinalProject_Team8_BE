@@ -24,6 +24,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import static org.hamcrest.Matchers.containsString;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -240,10 +241,7 @@ class UserControllerTest {
                 List.of(new SimpleGrantedAuthority("ROLE_USER")));
 
         String fakePresignedUrl = "https://rootin-bucket.s3.ap-northeast-2.amazonaws.com/profile-images/1/uuid.jpg?X-Amz-Signature=abc";
-        String fakeFileUrl = "https://rootin-bucket.s3.ap-northeast-2.amazonaws.com/profile-images/1/uuid.jpg";
-
         given(s3Service.generatePresignedPutUrl(anyString(), eq("image/jpeg"))).willReturn(fakePresignedUrl);
-        given(s3Service.getFileUrl(anyString())).willReturn(fakeFileUrl);
 
         // when & then
         mockMvc.perform(post("/api/v1/users/me/profile-image/presigned-url")
@@ -252,7 +250,7 @@ class UserControllerTest {
                         .param("fileSize", "1048576"))   // 1MB
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.presignedUrl").value(fakePresignedUrl))
-                .andExpect(jsonPath("$.data.fileUrl").value(fakeFileUrl));
+                .andExpect(jsonPath("$.data.fileUrl").value(containsString("profile-images/1/")));
     }
 
     @Test
@@ -282,10 +280,7 @@ class UserControllerTest {
                 List.of(new SimpleGrantedAuthority("ROLE_USER")));
 
         String fakePresignedUrl = "https://rootin-bucket.s3.ap-northeast-2.amazonaws.com/profile-images/1/uuid.jpg?X-Amz-Signature=abc";
-        String fakeFileUrl = "https://rootin-bucket.s3.ap-northeast-2.amazonaws.com/profile-images/1/uuid.jpg";
-
         given(s3Service.generatePresignedPutUrl(anyString(), eq("image/jpeg"))).willReturn(fakePresignedUrl);
-        given(s3Service.getFileUrl(anyString())).willReturn(fakeFileUrl);
 
         long exactLimit = 1024 * 1024L; // 1MB
 
