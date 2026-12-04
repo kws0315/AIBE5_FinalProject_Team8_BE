@@ -44,6 +44,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.*;
 
@@ -264,7 +265,7 @@ class TilServiceTest {
             given(tilRepository.save(any(Til.class))).willReturn(til);
             given(postImageRepository.findByPostIdOrderByImageOrder(100L))
                     .willReturn(buildPostImages(100L, urls));
-            given(s3Service.generatePresignedGetUrl(anyString()))
+            given(s3Service.generatePresignedGetUrl(nullable(String.class)))
                     .willAnswer(invocation -> invocation.getArgument(0));
 
             TilResponse response = tilService.create(1L, request, null);
@@ -310,7 +311,7 @@ class TilServiceTest {
             );
             given(postImageRepository.findByPostIdOrderByImageOrder(100L))
                     .willReturn(buildPostImages(100L, urls));
-            given(s3Service.generatePresignedGetUrl(anyString()))
+            given(s3Service.generatePresignedGetUrl(nullable(String.class)))
                     .willAnswer(invocation -> invocation.getArgument(0));
 
             TilResponse response = tilService.findById(100L, 1L);
