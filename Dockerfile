@@ -1,14 +1,14 @@
 # ─────────────────────────────────────────
 # Stage 1: Build
 # ─────────────────────────────────────────
-FROM gradle:8.7-jdk17 AS builder
+FROM gradle:9.7.1-jdk17 AS builder
 
 WORKDIR /app
 
 # 의존성 레이어 캐시 최적화
 COPY build.gradle settings.gradle ./
 COPY gradle ./gradle
-RUN gradle dependencies --no-daemon || true
+RUN gradle dependencies --no-daemon
 
 # 소스 복사 & JAR 빌드 (테스트 제외)
 COPY src ./src

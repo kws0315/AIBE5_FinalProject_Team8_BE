@@ -12,6 +12,7 @@ jobs:
   build-and-push:
     name: Build & Push Docker Image
     runs-on: ubuntu-latest
+    timeout-minutes: 30
 
     steps:
       - name: Checkout code
@@ -67,12 +68,14 @@ jobs:
           CMD_ID=$(aws ssm send-command \
             --instance-ids "$INSTANCE_ID" \
             --document-name "AWS-RunShellScript" \
+            --timeout-seconds 300 \
             --comment "Deploy from ${{ github.repository }}" \
-            --parameters 'commands=["cd /home/ubuntu/rootin && docker compose -f docker-compose.yml pull be && docker compose -f docker-compose.yml up -d --no-deps be && docker image prune -f"]' \
+            --parameters '{"commands":["cd /home/ubuntu/rootin && docker compose -f docker-compose.yml pull be && docker compose -f docker-compose.yml up -d --no-deps be && docker image prune -f"],"executionTimeout":["900"]}' \
             --query "Command.CommandId" --output text)
           echo "Command ID: $CMD_ID"
           
           sleep 5
+          POLL_START=$(date +%s)
           
           # 종료 상태가 될 때까지 직접 폴링 (긴 배포도 끝까지 기다림)
           while true; do
@@ -81,8 +84,12 @@ jobs:
               --query "Status" --output text 2>/dev/null || echo "Pending")
             echo "Current status: $STATUS"
             case "$STATUS" in
-              Success|Failed|Cancelled|TimedOut) break ;;
+              Success|Failed|Cancelled|TimedOut|DeliveryTimedOut|ExecutionTimedOut|Undeliverable|Terminated) break ;;
             esac
+            if [ $(( $(date +%s) - POLL_START )) -ge 1260 ]; then
+              STATUS="PollingTimedOut"
+              break
+            fi
             sleep 5
           done
 
