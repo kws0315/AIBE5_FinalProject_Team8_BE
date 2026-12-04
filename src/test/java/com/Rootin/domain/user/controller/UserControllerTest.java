@@ -76,7 +76,9 @@ class UserControllerTest {
                 1L, "test@rootin.com",
                 List.of(new SimpleGrantedAuthority("ROLE_USER")));
 
-        UserMeResponse response = UserMeResponse.of(mockUser, 7L);
+        given(s3Service.generatePresignedGetUrl(mockUser.getProfileImage()))
+                .willReturn(mockUser.getProfileImage());
+        UserMeResponse response = UserMeResponse.of(mockUser, 7L, s3Service);
         given(userService.getUserMe(1L)).willReturn(response);
 
         // when & then
