@@ -11,6 +11,7 @@ import com.Rootin.domain.user.entity.ENUM.Provider;
 import com.Rootin.domain.user.entity.ENUM.Role;
 import com.Rootin.domain.user.repository.UserRepository;
 import com.Rootin.global.exception.CustomException;
+import com.Rootin.global.s3.S3Service;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -45,6 +46,9 @@ class UserServiceTest {
 
     @Mock
     private PasswordEncoder passwordEncoder;
+
+    @Mock
+    private S3Service s3Service;
 
     // ─── deleteUser ───────────────────────────────────────────────────────
 
@@ -188,6 +192,8 @@ class UserServiceTest {
 
         given(userRepository.findById(1L)).willReturn(Optional.of(user));
         given(tilRepository.countByUserIdAndStatus(1L, PostStatus.PUBLISHED)).willReturn(3L);
+        given(s3Service.generatePresignedGetUrl("https://rootin-bucket.s3.ap-northeast-2.amazonaws.com/profile-images/1/new.jpg"))
+                .willReturn("https://rootin-bucket.s3.ap-northeast-2.amazonaws.com/profile-images/1/new.jpg");
 
         UserUpdateRequest request = new UserUpdateRequest();
         ReflectionTestUtils.setField(request, "nickname", "루틴이");
@@ -220,6 +226,7 @@ class UserServiceTest {
 
         given(userRepository.findById(1L)).willReturn(Optional.of(user));
         given(tilRepository.countByUserIdAndStatus(1L, PostStatus.PUBLISHED)).willReturn(0L);
+        given(s3Service.generatePresignedGetUrl(existingImageUrl)).willReturn(existingImageUrl);
 
         UserUpdateRequest request = new UserUpdateRequest();
         ReflectionTestUtils.setField(request, "nickname", "루틴이");

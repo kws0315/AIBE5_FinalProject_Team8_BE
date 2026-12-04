@@ -5,10 +5,32 @@ on:
     branches:
       - main
     types: [opened, synchronize, reopened]
+permissions:
+  contents: read
 jobs:
   test:
     name: Build & Test
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ALLOW_EMPTY_PASSWORD: "yes"
+          MYSQL_DATABASE: rootin_test
+        ports:
+          - 3307:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot --silent"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+    env:
+      TEST_DB_HOST: 127.0.0.1
+      TEST_DB_PORT: 3307
+      TEST_DB_NAME: rootin_test
+      TEST_DB_USERNAME: root
+      TEST_DB_PASSWORD: ""
 
     steps:
       - name: Checkout code
@@ -33,13 +55,8 @@ jobs:
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
-        # 테스트X (빌드 실패)
-      - name: Build
-        run: ./gradlew build -x test
-
-        # 테스트O (테스트 실패)
-      - name: Run tests
-        run: ./gradlew test
+      - name: Build and test
+        run: ./gradlew build
 
       - name: Upload test results
         if: always()

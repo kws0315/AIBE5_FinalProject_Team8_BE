@@ -90,7 +90,7 @@ task startTestDb(type: Exec) {
 	commandLine 'docker', 'rm', '-f', 'rootin-test-mysql'
 	ignoreExitValue = true
 	doLast {
-		exec {
+		project.providers.exec {
 			commandLine 'docker', 'run', '-d',
 					'--name', 'rootin-test-mysql',
 					'-e', 'MYSQL_ALLOW_EMPTY_PASSWORD=yes',
@@ -99,18 +99,25 @@ task startTestDb(type: Exec) {
 					'mysql:8.0',
 					'--character-set-server=utf8mb4',
 					'--collation-server=utf8mb4_unicode_ci'
-		}
+		}.result.get()
 		// MySQL 준비 대기 (최대 30초)
 		int retries = 0
+		boolean mysqlReady = false
 		while (retries < 15) {
-			def result = exec {
+			def result = project.providers.exec {
 				commandLine 'docker', 'exec', 'rootin-test-mysql',
 						'mysqladmin', 'ping', '-u', 'root', '--silent'
 				ignoreExitValue = true
+			}.result.get()
+			if (result.exitValue == 0) {
+				mysqlReady = true
+				break
 			}
-			if (result.exitValue == 0) break
 			Thread.sleep(2000)
 			retries++
+		}
+		if (!mysqlReady) {
+			throw new GradleException('테스트용 MySQL 컨테이너가 30초 안에 준비되지 않았습니다.')
 		}
 	}
 }
@@ -121,10 +128,10 @@ task stopTestDb(type: Exec) {
 	commandLine 'docker', 'stop', 'rootin-test-mysql'
 	ignoreExitValue = true
 	doLast {
-		exec {
+		project.providers.exec {
 			commandLine 'docker', 'rm', '-f', 'rootin-test-mysql'
 			ignoreExitValue = true
-		}
+		}.result.get()
 	}
 }
 
@@ -133,6 +140,9 @@ tasks.named('test') {
 	// CI(Ubuntu) 기본 타임존이 UTC이므로 로컬(KST)과 동일한 환경으로 고정합니다.
 	// LocalDate.now() 등 타임존 의존 코드가 환경에 따라 다르게 동작하는 flaky test를 방지합니다.
 	jvmArgs '-Duser.timezone=Asia/Seoul'
-	dependsOn startTestDb
-	finalizedBy stopTestDb
+	// Linux CI에서는 Testcontainers를 사용하고, Windows에서만 Docker CLI fallback을 사용합니다.
+	if (System.getProperty('os.name').toLowerCase().contains('windows')) {
+		dependsOn startTestDb
+		finalizedBy stopTestDb
+	}
 }
