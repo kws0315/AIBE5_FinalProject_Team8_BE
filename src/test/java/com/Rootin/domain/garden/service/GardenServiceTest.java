@@ -147,13 +147,15 @@ class GardenServiceTest {
         assertThat(response.getPots().get(0).getId()).isEqualTo(testPot.getId());
         assertThat(response.getPots().get(0).getPlantName()).isEqualTo("씨앗몬");
         assertThat(response.getPots().get(0).getGrowthStage()).isEqualTo(GrowthStage.SPROUT);
-        assertThat(response.getPots().get(0).getImageUrl()).isEqualTo("sprout_image"); // "sprout_image" 매핑 검증
+        assertThat(response.getPots().get(0).getImageUrl())
+                .contains("/sprout_image?X-Amz-Algorithm=AWS4-HMAC-SHA256"); // SPROUT 이미지 presigned URL 검증
         assertThat(response.getPots().get(0).getWateredToday()).isFalse(); // 기본 오늘 물준 적 없음 검증
 
         // 2. 수확한 식물(1000 exp -> FULL_BLOOM 단계)의 이미지 매핑 검증
         assertThat(response.getHarvestedPlants()).hasSize(1);
         assertThat(response.getHarvestedPlants().get(0).getId()).isEqualTo(harvestedPlantItem.getId());
-        assertThat(response.getHarvestedPlants().get(0).getImageUrl()).isEqualTo("full_bloom_image"); // "full_bloom_image" 매핑 검증
+        assertThat(response.getHarvestedPlants().get(0).getImageUrl())
+                .contains("/full_bloom_image?X-Amz-Algorithm=AWS4-HMAC-SHA256"); // FULL_BLOOM 이미지 presigned URL 검증
         assertThat(response.getHarvestedPlants().get(0).getPositionX()).isEqualTo(10);
     }
 
