@@ -14,6 +14,7 @@ import com.Rootin.domain.til.entity.PostStatus;
 import com.Rootin.domain.til.repository.TilRepository;
 import com.Rootin.global.exception.CustomException;
 import com.Rootin.global.exception.ErrorCode;
+import com.Rootin.global.s3.S3Service;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -46,6 +47,7 @@ public class GardenDashboardService {
     private final TilRepository tilRepository;
     private final WateringLogRepository wateringLogRepository;
     private final LevelCalculator levelCalculator;
+    private final S3Service s3Service;
 
     /**
      * 특정 화분의 상세 대시보드 정보(GardenInfoResponse)를 락 없이 안전하게 조회합니다.
@@ -105,8 +107,8 @@ public class GardenDashboardService {
         PlantInfoResponse plantInfo = new PlantInfoResponse(
                 currentStagePlant.getName(),
                 calculatedStage,
-                currentStagePlant.getImageUrl(),
-                currentStagePlant.getSilhouetteUrl(),
+                s3Service.generatePresignedGetUrl(currentStagePlant.getImageUrl()),
+                s3Service.generatePresignedGetUrl(currentStagePlant.getSilhouetteUrl()),
                 growthPercentage,
                 canHarvest
         );

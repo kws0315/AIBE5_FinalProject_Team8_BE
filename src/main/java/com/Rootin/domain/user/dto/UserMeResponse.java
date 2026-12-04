@@ -1,6 +1,7 @@
 package com.Rootin.domain.user.dto;
 
 import com.Rootin.domain.user.entity.User;
+import com.Rootin.global.s3.S3Service;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import lombok.Builder;
 import lombok.Getter;
@@ -24,12 +25,12 @@ public class UserMeResponse {
     @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss")
     private LocalDateTime createdAt;
 
-    public static UserMeResponse of(User user, long tilCount) {
+    public static UserMeResponse of(User user, long tilCount, S3Service s3Service) {
         return UserMeResponse.builder()
                 .id(user.getId())
                 .email(user.getEmail())
                 .nickname(user.getNickname())
-                .profileImageUrl(user.getProfileImage())
+                .profileImageUrl(s3Service.generatePresignedGetUrl(user.getProfileImage()))
                 .bio(user.getBio())
                 .point(user.getPoint())
                 .provider(user.getProvider() != null ? user.getProvider().name() : null)

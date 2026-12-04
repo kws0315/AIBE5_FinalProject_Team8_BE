@@ -12,7 +12,7 @@ public class PresignedUrlResponse {
     /** S3에 직접 PUT 요청할 URL (유효시간 10분) */
     private String presignedUrl;
 
-    /** 업로드 완료 후 PATCH /users/me에 전달할 S3 파일 URL */
+    /** 업로드 완료 후 PATCH /users/me에 전달할 영구 S3 object key */
     private String fileUrl;
 
     public static PresignedUrlResponse of(String presignedUrl, String fileUrl) {

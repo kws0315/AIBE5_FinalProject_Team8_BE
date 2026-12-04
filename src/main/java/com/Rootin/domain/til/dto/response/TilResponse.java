@@ -5,9 +5,9 @@ package com.Rootin.domain.til.dto.response;
 
 import com.Rootin.domain.til.entity.PostImage;
 import com.Rootin.domain.til.entity.Til;
+import com.Rootin.global.s3.S3Service;
 
 import java.time.LocalDateTime;
-import java.util.Collections;
 import java.util.List;
 
 public record TilResponse(
@@ -27,33 +27,28 @@ public record TilResponse(
 ) {
     public record AuthorInfo(String nickname, String profileImageUrl) {}
 
-    // 이미지 목록 없이 TIL만으로 변환 (빈 이미지 목록 반환)
-    // 기존 from(Til) 호출부와의 하위 호환성을 유지한다.
-    public static TilResponse from(Til til) {
-        return from(til, Collections.emptyList());
-    }
-
     // [S3 이미지 업로드 기능 추가] 이미지 목록을 포함한 완전한 TilResponse 생성
     // TilService에서 DB 조회한 PostImage 목록을 함께 전달할 때 사용한다.
-    public static TilResponse from(Til til, List<PostImage> images) {
+    public static TilResponse from(Til til, List<PostImage> images, S3Service s3Service) {
         List<String> tags = til.getTilTags().stream()
                 .map(tt -> tt.getTag().getName())
                 .toList();
 
         AuthorInfo author = new AuthorInfo(
                 til.getUser().getNickname(),
-                til.getUser().getProfileImage()
+                s3Service.generatePresignedGetUrl(til.getUser().getProfileImage())
         );
 
         List<PostImageResponse> imageResponses = images.stream()
-                .map(PostImageResponse::from)
+                .map(image -> new PostImageResponse(image.getId(),
+                        s3Service.generatePresignedGetUrl(image.getUrl()), image.getImageOrder()))
                 .toList();
 
         return new TilResponse(
                 til.getId(),
                 til.getTitle(),
-                til.getContent(),
-                til.getThumbnailUrl(),
+                s3Service.presignEmbeddedImageUrls(til.getContent()),
+                s3Service.generatePresignedGetUrl(til.getThumbnailUrl()),
                 tags,
                 imageResponses,
                 author,

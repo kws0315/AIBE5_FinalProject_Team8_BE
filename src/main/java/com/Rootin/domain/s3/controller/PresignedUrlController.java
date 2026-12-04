@@ -67,7 +67,7 @@ public class PresignedUrlController {
 
         // S3에 접근하도록 임시 URL 제공 및 이미지 URL
         String presignedUrl = s3Service.generatePresignedPutUrl(objectKey, request.getContentType());
-        String imageUrl = s3Service.getFileUrl(objectKey);
+        String imageUrl = s3Service.generatePresignedGetUrl(objectKey);
 
         return ResponseEntity.ok(ApiResponse.success(
                 new PresignedUrlResponse(imageUrl, presignedUrl)

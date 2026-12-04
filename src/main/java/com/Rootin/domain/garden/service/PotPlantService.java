@@ -15,6 +15,7 @@ import com.Rootin.domain.plant.entity.enums.GrowthStage;
 import com.Rootin.domain.plant.repository.PlantRepository;
 import com.Rootin.global.exception.CustomException;
 import com.Rootin.global.exception.ErrorCode;
+import com.Rootin.global.s3.S3Service;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -37,6 +38,7 @@ public class PotPlantService {
 
     private final PotRepository potRepository;
     private final PlantItemRepository plantItemRepository;
+    private final S3Service s3Service;
     private final PlantRepository plantRepository;
 
     public PotPlantOptionsResponse getPlantOptions(Long userId, Long potId) {
@@ -224,7 +226,7 @@ public class PotPlantService {
                 plant.getId(),
                 plant.getName(),
                 toRarityKey(plant.getGrade()),
-                plant.getImageUrl(),
+                s3Service.generatePresignedGetUrl(plant.getImageUrl()),
                 plantItem.getHarvestedLevel(),
                 plantItem.getHarvestedAt()
         );

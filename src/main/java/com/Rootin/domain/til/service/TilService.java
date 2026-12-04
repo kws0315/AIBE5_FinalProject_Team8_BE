@@ -78,7 +78,8 @@ public class TilService {
         // [버그 수정] save() 반환값을 변수에 재할당해야 JPA가 할당한 id를 얻을 수 있다.
         // 기존: tilRepository.save(til) 후 til.getId() == null (Mockito 환경에서 원본 객체 id 미설정)
         // 수정: til = tilRepository.save(til)로 JPA/Mock이 반환하는 영속 객체를 사용한다.
-        Til til = tilRepository.save(Til.create(user, request.title(), request.content(), pot, thumbnailUrl));
+        String content = s3Service.normalizeEmbeddedImageUrls(request.content());
+        Til til = tilRepository.save(Til.create(user, request.title(), content, pot, thumbnailUrl));
 
         syncTags(til, request.tags());
 
@@ -92,7 +93,7 @@ public class TilService {
 
         // [S3 이미지 업로드 기능 추가] 저장된 이미지 목록을 응답에 포함하여 반환
         List<PostImage> savedImages = postImageRepository.findByPostIdOrderByImageOrder(til.getId());
-        return TilResponse.from(til, savedImages);
+        return TilResponse.from(til, savedImages, s3Service);
     }
 
     @Transactional(readOnly = true)
@@ -102,7 +103,7 @@ public class TilService {
         // [S3 이미지 업로드 기능 추가] TIL 조회 시 연관 이미지 목록도 함께 반환한다.
         // 클라이언트가 수정 화면 진입 시 기존 이미지를 복원하는 데 사용한다.
         List<PostImage> images = postImageRepository.findByPostIdOrderByImageOrder(tilId);
-        return TilResponse.from(til, images);
+        return TilResponse.from(til, images, s3Service);
     }
 
     @Transactional(readOnly = true)
@@ -122,7 +123,7 @@ public class TilService {
         }
 
         // 목록 조회에서는 이미지가 필요 없으므로 빈 이미지 목록으로 반환 (N+1 방지)
-        return tils.map(TilResponse::from);
+        return tils.map(til -> TilResponse.from(til, List.of(), s3Service));
     }
 
     @Transactional
@@ -130,7 +131,7 @@ public class TilService {
         Til til = getTilOrThrow(tilId);
         validateOwner(til, userId);
 
-        til.update(request.title(), request.content());
+        til.update(request.title(), s3Service.normalizeEmbeddedImageUrls(request.content()));
         syncTags(til, request.tags());
 
         if (thumbnailImage != null && !thumbnailImage.isEmpty()) {
@@ -154,7 +155,7 @@ public class TilService {
 
         // [S3 이미지 업로드 기능 추가] 최종 이미지 목록을 조회하여 응답에 포함
         List<PostImage> updatedImages = postImageRepository.findByPostIdOrderByImageOrder(tilId);
-        return TilResponse.from(til, updatedImages);
+        return TilResponse.from(til, updatedImages, s3Service);
     }
 
     @Transactional
@@ -195,14 +196,15 @@ public class TilService {
         // 벌크 삭제는 영속성 컨텍스트를 비우므로 새 초안 저장에는 관리되는 참조를 다시 사용합니다.
         User user = userRepository.getReferenceById(userId);
         Pot potRef = potRepository.getReferenceById(request.potId());
-        Til til = tilRepository.save(Til.createDraft(user, request.title(), request.content(), potRef, thumbnailUrl));
+        String content = s3Service.normalizeEmbeddedImageUrls(request.content());
+        Til til = tilRepository.save(Til.createDraft(user, request.title(), content, potRef, thumbnailUrl));
 
         syncTags(til, request.tags());
         saveImages(til.getId(), request.imageUrls());
 
         // [S3 이미지 업로드 기능 추가] 저장된 이미지 목록 포함 반환
         List<PostImage> savedImages = postImageRepository.findByPostIdOrderByImageOrder(til.getId());
-        return TilResponse.from(til, savedImages);
+        return TilResponse.from(til, savedImages, s3Service);
     }
 
     @Transactional(readOnly = true)
@@ -211,7 +213,7 @@ public class TilService {
                 .orElseThrow(() -> CustomException.notFound("임시저장된 TIL이 없습니다."));
         // [S3 이미지 업로드 기능 추가] 임시저장 조회 시에도 이미지 목록 반환
         List<PostImage> images = postImageRepository.findByPostIdOrderByImageOrder(til.getId());
-        return TilResponse.from(til, images);
+        return TilResponse.from(til, images, s3Service);
     }
 
     @Transactional
@@ -239,7 +241,7 @@ public class TilService {
             default -> throw CustomException.badRequest("지원하지 않는 이미지 형식입니다: " + contentType);
         };
         String objectKey = String.format("til-images/%d/%d/%s.%s", userId, potId, UUID.randomUUID(), ext);
-        return s3Service.uploadFile(image, objectKey);
+        return s3Service.toObjectKey(s3Service.uploadFile(image, objectKey));
     }
 
     // ─── [S3 이미지 업로드 기능 추가] 이미지 헬퍼 메서드 ────────────────────────────────
@@ -272,7 +274,7 @@ public class TilService {
         for (int i = 0; i < imageUrls.size(); i++) {
             String url = imageUrls.get(i);
             if (url != null && !url.isBlank()) {
-                images.add(PostImage.of(postId, url, startOrder + i));
+                images.add(PostImage.of(postId, s3Service.toObjectKey(url), startOrder + i));
             }
         }
         if (!images.isEmpty()) {

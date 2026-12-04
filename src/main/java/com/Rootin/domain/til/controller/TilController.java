@@ -34,8 +34,17 @@ public class TilController {
      *
      * 이미지 없이 JSON만 전송하는 경우에도 정상 동작합니다.
      */
-    @PostMapping(consumes = {MediaType.MULTIPART_FORM_DATA_VALUE, MediaType.APPLICATION_JSON_VALUE})
+    @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<ApiResponse<TilResponse>> create(
+            @AuthenticationPrincipal JwtUserDetails userDetails,
+            @RequestBody @Valid TilCreateRequest request
+    ) {
+        TilResponse response = tilService.create(userDetails.getUserId(), request, null);
+        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(response));
+    }
+
+    @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<ApiResponse<TilResponse>> createMultipart(
             @AuthenticationPrincipal JwtUserDetails userDetails,
             @RequestPart("data") @Valid TilCreateRequest request,
             @RequestPart(value = "image", required = false) MultipartFile thumbnailImage
@@ -66,8 +75,17 @@ public class TilController {
                 tilService.findMyTils(userDetails.getUserId(), potId, page, size, sort, keyword, tag)));
     }
 
-    @PutMapping(value = "/{tilId}", consumes = {MediaType.MULTIPART_FORM_DATA_VALUE, MediaType.APPLICATION_JSON_VALUE})
+    @PutMapping(value = "/{tilId}", consumes = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<ApiResponse<TilResponse>> update(
+            @PathVariable Long tilId,
+            @AuthenticationPrincipal JwtUserDetails userDetails,
+            @RequestBody @Valid TilUpdateRequest request
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(tilService.update(tilId, userDetails.getUserId(), request, null)));
+    }
+
+    @PutMapping(value = "/{tilId}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<ApiResponse<TilResponse>> updateMultipart(
             @PathVariable Long tilId,
             @AuthenticationPrincipal JwtUserDetails userDetails,
             @RequestPart("data") @Valid TilUpdateRequest request,
@@ -85,8 +103,16 @@ public class TilController {
         return ResponseEntity.noContent().build();
     }
 
-    @PostMapping(value = "/draft", consumes = {MediaType.MULTIPART_FORM_DATA_VALUE, MediaType.APPLICATION_JSON_VALUE})
+    @PostMapping(value = "/draft", consumes = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<ApiResponse<TilResponse>> saveDraft(
+            @AuthenticationPrincipal JwtUserDetails userDetails,
+            @RequestBody @Valid DraftSaveRequest request
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(tilService.saveDraft(userDetails.getUserId(), request, null)));
+    }
+
+    @PostMapping(value = "/draft", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<ApiResponse<TilResponse>> saveDraftMultipart(
             @AuthenticationPrincipal JwtUserDetails userDetails,
             @RequestPart("data") @Valid DraftSaveRequest request,
             @RequestPart(value = "image", required = false) MultipartFile thumbnailImage

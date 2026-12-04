@@ -11,6 +11,7 @@ import com.Rootin.domain.plant.repository.PlantRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import com.Rootin.global.s3.S3Service;
 
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -24,6 +25,7 @@ public class CollectionService {
 
     private final PlantRepository plantRepository;
     private final PlantItemRepository plantItemRepository;
+    private final S3Service s3Service;
 
     private static final DateTimeFormatter LONG_FMT = DateTimeFormatter.ofPattern("yyyy.MM.dd");
 
@@ -120,7 +122,7 @@ public class CollectionService {
                 boolean collected = stageDates.containsKey(stage);
                 String dexNum = String.format("%03d", si * 5 + stage + 1);
                 String harvestedAt = collected ? stageDates.get(stage).format(LONG_FMT) : null;
-                String imageUrl = stageImageUrls.get(stage);
+                String imageUrl = s3Service.generatePresignedGetUrl(stageImageUrls.get(stage));
 
                 entries.add(new DexEntry(
                         dexNum,

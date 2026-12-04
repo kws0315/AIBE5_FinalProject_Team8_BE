@@ -11,19 +11,25 @@ import software.amazon.awssdk.core.exception.SdkClientException;
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
+import software.amazon.awssdk.services.s3.model.GetObjectRequest;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 import software.amazon.awssdk.services.s3.model.S3Exception;
 import software.amazon.awssdk.services.s3.presigner.S3Presigner;
 import software.amazon.awssdk.services.s3.presigner.model.PresignedPutObjectRequest;
+import software.amazon.awssdk.services.s3.presigner.model.GetObjectPresignRequest;
+import software.amazon.awssdk.services.s3.presigner.model.PresignedGetObjectRequest;
 import software.amazon.awssdk.services.s3.presigner.model.PutObjectPresignRequest;
 
 import java.io.IOException;
 import java.time.Duration;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class S3Service {
+    private static final Pattern EMBEDDED_IMAGE = Pattern.compile("(?:https?://[^\\\"'\\s<>]+/)?(til-images/[A-Za-z0-9._/-]+)(?:\\?[^\\\"'\\s<>]*)?");
 
     private final S3Presigner s3Presigner;
     private final S3Client s3Client;
@@ -88,6 +94,56 @@ public class S3Service {
         return String.format("https://%s.s3.%s.amazonaws.com/%s", bucket, region, objectKey);
     }
 
+    /** Returns a temporary read URL for a private S3 object. Accepts either an object key or a legacy S3 URL. */
+    public String generatePresignedGetUrl(String objectKeyOrUrl) {
+        if (objectKeyOrUrl == null || objectKeyOrUrl.isBlank()) return objectKeyOrUrl;
+        String objectKey = extractObjectKey(objectKeyOrUrl);
+        if (objectKey == null && !objectKeyOrUrl.startsWith("http://") && !objectKeyOrUrl.startsWith("https://")) {
+            objectKey = objectKeyOrUrl;
+        }
+        // Keep external OAuth profile images and other non-S3 URLs unchanged.
+        if (objectKey == null || objectKey.isBlank()) return objectKeyOrUrl;
+
+        GetObjectRequest getObjectRequest = GetObjectRequest.builder()
+                .bucket(s3Properties.getS3().getBucket())
+                .key(objectKey)
+                .build();
+        GetObjectPresignRequest presignRequest = GetObjectPresignRequest.builder()
+                .signatureDuration(Duration.ofHours(1))
+                .getObjectRequest(getObjectRequest)
+                .build();
+        PresignedGetObjectRequest presignedRequest = s3Presigner.presignGetObject(presignRequest);
+        return presignedRequest.url().toString();
+    }
+
+    /** Resolves a legacy public URL to its durable S3 key; keys pass through unchanged. */
+    public String toObjectKey(String objectKeyOrUrl) {
+        String key = extractObjectKey(objectKeyOrUrl);
+        return key != null ? key : objectKeyOrUrl;
+    }
+
+    public String presignEmbeddedImageUrls(String content) {
+        if (content == null || content.isBlank()) return content;
+        Matcher matcher = EMBEDDED_IMAGE.matcher(content);
+        StringBuffer result = new StringBuffer();
+        while (matcher.find()) {
+            matcher.appendReplacement(result, Matcher.quoteReplacement(generatePresignedGetUrl(matcher.group(1))));
+        }
+        matcher.appendTail(result);
+        return result.toString();
+    }
+
+    public String normalizeEmbeddedImageUrls(String content) {
+        if (content == null || content.isBlank()) return content;
+        Matcher matcher = EMBEDDED_IMAGE.matcher(content);
+        StringBuffer result = new StringBuffer();
+        while (matcher.find()) {
+            matcher.appendReplacement(result, Matcher.quoteReplacement(matcher.group(1)));
+        }
+        matcher.appendTail(result);
+        return result.toString();
+    }
+
     /**
      * [S3 이미지 업로드 기능 추가] S3 오브젝트 키로 파일을 삭제합니다.
      * TIL 이미지 삭제 또는 TIL 삭제 시 연관 S3 파일을 정리하는 데 사용합니다.
@@ -126,6 +182,9 @@ public class S3Service {
         if (url == null || url.isBlank()) {
             return null;
         }
+        if (!url.startsWith("http://") && !url.startsWith("https://")) {
+            return url;
+        }
         try {
             String bucket = s3Properties.getS3().getBucket();
             String endpoint = s3Properties.getS3().getEndpoint();
@@ -134,7 +193,7 @@ public class S3Service {
                 // 커스텀 엔드포인트 형식: {endpoint}/{bucket}/{key}
                 String prefix = endpoint + "/" + bucket + "/";
                 if (url.startsWith(prefix)) {
-                    return url.substring(prefix.length());
+                    return stripUrlSuffix(url.substring(prefix.length()));
                 }
             } else {
                 // 표준 AWS 형식: https://{bucket}.s3.{region}.amazonaws.com/{key}
@@ -143,7 +202,7 @@ public class S3Service {
                     // amazonaws.com/ 이후 부분이 key
                     int keyStart = url.indexOf(".amazonaws.com/");
                     if (keyStart >= 0) {
-                        return url.substring(keyStart + ".amazonaws.com/".length());
+                        return stripUrlSuffix(url.substring(keyStart + ".amazonaws.com/".length()));
                     }
                 }
             }
@@ -152,6 +211,14 @@ public class S3Service {
         }
         log.warn("S3 URL 형식이 예상과 다릅니다. 삭제를 건너뜁니다. url={}", url);
         return null;
+    }
+
+    private String stripUrlSuffix(String key) {
+        int queryStart = key.indexOf('?');
+        int fragmentStart = key.indexOf('#');
+        int suffixStart = queryStart < 0 ? fragmentStart
+                : fragmentStart < 0 ? queryStart : Math.min(queryStart, fragmentStart);
+        return suffixStart < 0 ? key : key.substring(0, suffixStart);
     }
 
     /**

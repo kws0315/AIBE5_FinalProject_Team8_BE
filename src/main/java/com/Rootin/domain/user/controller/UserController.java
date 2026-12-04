@@ -89,10 +89,10 @@ public class UserController {
      *   1. fileName의 확장자로 Content-Type 판단
      *   2. objectKey = profile-images/{userId}/{uuid}.{ext}
      *   3. S3Presigner로 PUT Presigned URL 생성 (유효 10분)
-     *   4. presignedUrl + fileUrl 반환
+     *   4. presignedUrl + durable object key 반환
      *
      * 프론트엔드는 presignedUrl로 S3에 직접 PUT 업로드 후,
-     * fileUrl을 PATCH /users/me의 profileImageUrl에 담아 저장한다.
+     * object key를 PATCH /users/me의 profileImageUrl에 담아 저장한다.
      *
      * @param fileName 업로드할 파일명 (확장자 포함, 예: profile.jpg)
      * @param fileSize 업로드할 파일 크기 (bytes) — 1MB(1,048,576) 초과 시 400 반환
@@ -119,7 +119,7 @@ public class UserController {
                 userDetails.getUserId(), UUID.randomUUID(), ext);
 
         String presignedUrl = s3Service.generatePresignedPutUrl(objectKey, contentType);
-        String fileUrl = s3Service.getFileUrl(objectKey);
+        String fileUrl = objectKey;
 
         return ResponseEntity.ok(
                 ApiResponse.success("Presigned URL 발급 성공", PresignedUrlResponse.of(presignedUrl, fileUrl))

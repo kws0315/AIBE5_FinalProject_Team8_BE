@@ -14,6 +14,7 @@ import com.Rootin.domain.user.entity.User;
 import com.Rootin.domain.user.repository.UserRepository;
 import com.Rootin.global.exception.CustomException;
 import com.Rootin.global.exception.ErrorCode;
+import com.Rootin.global.s3.S3Service;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -35,6 +36,7 @@ public class GardenService {
     private final PlantRepository plantRepository;
     private final LevelCalculator levelCalculator;
     private final WateringLogRepository wateringLogRepository;
+    private final S3Service s3Service;
 
     /**
      * 로그인한 사용자의 정원 테마와 배치된(또는 배치 가능한) 화분 및 수확 식물 정보를 종합하여 반환합니다.
@@ -113,7 +115,7 @@ public class GardenService {
                     String stageKey = generateStageKey(master.getName(), master.getGrade(), growthStage);
                     Plant currentStagePlant = stagePlantMap.getOrDefault(stageKey, master);
 
-                    imageUrl = currentStagePlant.getImageUrl();
+                    imageUrl = s3Service.generatePresignedGetUrl(currentStagePlant.getImageUrl());
                 }
             }
             return new PotGardenResponse(
@@ -144,7 +146,7 @@ public class GardenService {
                 String stageKey = generateStageKey(master.getName(), master.getGrade(), stage);
                 Plant currentStagePlant = stagePlantMap.getOrDefault(stageKey, master);
 
-                imageUrl = currentStagePlant.getImageUrl();
+                imageUrl = s3Service.generatePresignedGetUrl(currentStagePlant.getImageUrl());
             }
 
             return new HarvestedPlantResponse(

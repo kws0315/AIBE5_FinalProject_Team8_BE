@@ -38,7 +38,7 @@ cloud:
       access-key: ${AWS_ACCESS_KEY_ID:}
       secret-key: ${AWS_SECRET_ACCESS_KEY:}
     s3:
-      bucket: ${AWS_S3_BUCKET:team8-rootin-s3}
+      bucket: ${AWS_S3_BUCKET:rootin-assets-351704474048-ap-northeast-2-an}
       endpoint: ${AWS_S3_ENDPOINT:}
 
 

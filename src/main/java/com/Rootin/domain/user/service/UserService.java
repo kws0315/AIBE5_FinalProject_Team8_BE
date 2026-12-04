@@ -11,6 +11,7 @@ import com.Rootin.domain.user.entity.User;
 import com.Rootin.domain.user.repository.UserRepository;
 import com.Rootin.global.exception.CustomException;
 import com.Rootin.global.exception.ErrorCode;
+import com.Rootin.global.s3.S3Service;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -25,6 +26,7 @@ public class UserService {
     private final RefreshTokenRepository refreshTokenRepository;
     private final TilRepository tilRepository;
     private final PasswordEncoder passwordEncoder;
+    private final S3Service s3Service;
 
     /**
      * 인증된 유저의 기본 정보를 반환한다.
@@ -43,7 +45,7 @@ public class UserService {
                 .id(user.getId())
                 .email(user.getEmail())
                 .nickname(user.getNickname())
-                .profileImageUrl(user.getProfileImageUrl())
+                .profileImageUrl(s3Service.generatePresignedGetUrl(user.getProfileImageUrl()))
                 .bio(user.getBio())
                 .point(user.getPoint() != null ? user.getPoint() : 0)
                 .provider(user.getProvider())
@@ -120,6 +122,6 @@ public class UserService {
         }
 
         long tilCount = tilRepository.countByUserIdAndStatus(userId, PostStatus.PUBLISHED);
-        return UserMeResponse.of(user, tilCount);
+        return UserMeResponse.of(user, tilCount, s3Service);
     }
 }
